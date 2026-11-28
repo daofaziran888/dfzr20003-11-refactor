@@ -37,9 +37,15 @@ def bootstrap_cross_references() -> dict[str, Any]:
 # ── 单独设置引用 ──
 
 @router.post("/artisan/category")
-def set_artisan_category(artisan_id: int, craft_category_id: int) -> dict[str, Any]:
-    """传承人关联技艺分类。"""
-    result = pipeline.set_artisan_craft_category(artisan_id, craft_category_id)
+def set_artisan_category(
+    artisan_id: int,
+    craft_category_id: int | None = None,
+    craft_category_name: str | None = None,
+    craft_category_no: str | None = None,
+) -> dict[str, Any]:
+    """传承人关联技艺分类：编号和名称可各自查询。"""
+    result = pipeline.set_artisan_craft_category(
+        artisan_id, craft_category_id, craft_category_name, craft_category_no)
     if not result["ok"]:
         raise HTTPException(status_code=400, detail=result["message"])
     return result
@@ -55,9 +61,15 @@ def set_apprentice_artisan(apprentice_id: int, artisan_id: int) -> dict[str, Any
 
 
 @router.post("/skill_card/category")
-def set_skill_card_category(skill_card_id: int, craft_category_id: int) -> dict[str, Any]:
-    """技艺图谱关联技艺分类。"""
-    result = pipeline.set_skill_card_category(skill_card_id, craft_category_id)
+def set_skill_card_category(
+    skill_card_id: int,
+    craft_category_id: int | None = None,
+    craft_category_name: str | None = None,
+    craft_category_no: str | None = None,
+) -> dict[str, Any]:
+    """技艺图谱关联技艺分类：编号和名称可各自查询。"""
+    result = pipeline.set_skill_card_category(
+        skill_card_id, craft_category_id, craft_category_name, craft_category_no)
     if not result["ok"]:
         raise HTTPException(status_code=400, detail=result["message"])
     return result
@@ -124,9 +136,15 @@ def set_training_plan_relations(training_plan_id: int, workshop_id: int, artisan
 
 
 @router.post("/field_survey/category")
-def set_field_survey_category(field_survey_id: int, craft_category_id: int) -> dict[str, Any]:
+def set_field_survey_category(
+    field_survey_id: int,
+    craft_category_id: int | None = None,
+    craft_category_name: str | None = None,
+    craft_category_no: str | None = None,
+) -> dict[str, Any]:
     """田野调查关联技艺分类。"""
-    result = pipeline.set_field_survey_category(field_survey_id, craft_category_id)
+    result = pipeline.set_field_survey_category(
+        field_survey_id, craft_category_id, craft_category_name, craft_category_no)
     if not result["ok"]:
         raise HTTPException(status_code=400, detail=result["message"])
     return result
@@ -151,20 +169,87 @@ def set_ip_right_relations(ip_right_id: int, creation_work_id: int | None = None
 
 
 @router.post("/evaluation/relations")
-def set_evaluation_relations(evaluation_id: int, artisan_id: int | None = None, craft_category_id: int | None = None) -> dict[str, Any]:
+def set_evaluation_relations(
+    evaluation_id: int,
+    artisan_id: int | None = None,
+    craft_category_id: int | None = None,
+    craft_category_name: str | None = None,
+    craft_category_no: str | None = None,
+) -> dict[str, Any]:
     """传承评估关联传承人或技艺分类。"""
-    result = pipeline.set_evaluation_relations(evaluation_id, artisan_id, craft_category_id)
+    result = pipeline.set_evaluation_relations(
+        evaluation_id, artisan_id, craft_category_id, craft_category_name, craft_category_no)
     if not result["ok"]:
         raise HTTPException(status_code=400, detail=result["message"])
     return result
 
 
 @router.post("/emer_rescue/category")
-def set_emer_rescue_category(emer_rescue_id: int, craft_category_id: int) -> dict[str, Any]:
+def set_emer_rescue_category(
+    emer_rescue_id: int,
+    craft_category_id: int | None = None,
+    craft_category_name: str | None = None,
+    craft_category_no: str | None = None,
+) -> dict[str, Any]:
     """濒危抢救关联技艺分类。"""
-    result = pipeline.set_emer_rescue_category(emer_rescue_id, craft_category_id)
+    result = pipeline.set_emer_rescue_category(
+        emer_rescue_id, craft_category_id, craft_category_name, craft_category_no)
     if not result["ok"]:
         raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+# ── 认定归类回执与认定签发 ──
+
+class AcceptancePayload(BaseModel):
+    artisan_id: int
+    acceptance_no: str | None = None
+    craft_category_id: int | None = None
+    craft_category_name: str | None = None
+    craft_category_no: str | None = None
+    remark: str | None = None
+
+    class Config:
+        extra = "allow"
+
+
+@router.post("/artisan/acceptance")
+def accept_recognition(payload: AcceptancePayload) -> dict[str, Any]:
+    """受理一笔认定并把门类引用固定成认定归类回执。"""
+    result = pipeline.accept_recognition(
+        payload.artisan_id,
+        acceptance_no=payload.acceptance_no,
+        craft_category_id=payload.craft_category_id,
+        craft_category_name=payload.craft_category_name,
+        craft_category_no=payload.craft_category_no,
+        remark=payload.remark,
+    )
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/artisan/{artisan_id}/issue")
+def issue_recognition(artisan_id: int, acceptance_no: str | None = None) -> dict[str, Any]:
+    """按受理号正式签发认定；已签发的重投返回原回执。"""
+    result = pipeline.issue_recognition(artisan_id, acceptance_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.get("/receipts")
+def list_recognition_receipts(issued: bool | None = None) -> dict[str, Any]:
+    """查看认定归类回执，可按是否已签发筛选。"""
+    return pipeline.list_recognition_receipts(issued)
+
+
+@router.get("/receipts/{acceptance_no}")
+def get_recognition_receipt(acceptance_no: str) -> dict[str, Any]:
+    """按受理号取回执；已签发的回执可取到真正办结时的门类依据。"""
+    result = pipeline.get_recognition_receipt(acceptance_no)
+    if not result["ok"]:
+        raise HTTPException(status_code=404, detail=result["message"])
     return result
 
 

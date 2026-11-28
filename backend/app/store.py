@@ -14,6 +14,8 @@ class Store:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
         }
+        # 认定归类回执按受理号存放，是一张独立的流水表，不占用业务模块。
+        self._receipts: dict[str, dict[str, Any]] = {}
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)
@@ -26,6 +28,18 @@ class Store:
             if int(row.get("id", 0)) == entry_id:
                 return row
         return None
+
+    def receipt(self, acceptance_no: str) -> dict[str, Any] | None:
+        """按受理号取认定归类回执（不做名称/编号匹配）。"""
+        return self._receipts.get(str(acceptance_no))
+
+    def put_receipt(self, receipt: dict[str, Any]) -> dict[str, Any]:
+        self._receipts[str(receipt["受理号"])] = receipt
+        return receipt
+
+    def receipts(self) -> list[dict[str, Any]]:
+        """所有认定归类回执，按受理号排序。"""
+        return [self._receipts[key] for key in self._receipts]
 
     def overview(self) -> dict[str, object]:
         modules: list[dict[str, object]] = []

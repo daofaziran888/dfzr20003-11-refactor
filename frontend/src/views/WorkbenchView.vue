@@ -40,6 +40,17 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
+    <form v-if="meta.key === 'artisan'" class="receipt-bar" data-testid="receipt-bar" @submit.prevent>
+      <label class="filter-item">
+        <span>认定受理号</span>
+        <input v-model="receiptNo" data-testid="receipt-no" placeholder="按受理号办理认定归类回执" />
+      </label>
+      <label class="filter-item">
+        <span>门类编号</span>
+        <input v-model="receiptCategoryNo" data-testid="receipt-category-no" placeholder="如 CRAF-0002" />
+      </label>
+    </form>
+
     <table class="data-table">
       <thead>
         <tr>
@@ -146,6 +157,8 @@ const createValues = ref<Record<string, string>>({})
 
 // 跨模块显示
 const crossRefInfo = ref('')
+const receiptNo = ref('')
+const receiptCategoryNo = ref('')
 const showHeritagePanel = ref(false)
 const chainLoading = ref(false)
 const chainError = ref('')
@@ -208,7 +221,12 @@ async function submitCreate() {
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const values: Record<string, string> = {}
+    if (meta.key === 'artisan') {
+      if (receiptNo.value.trim()) values['受理号'] = receiptNo.value.trim()
+      if (receiptCategoryNo.value.trim()) values['门类编号'] = receiptCategoryNo.value.trim()
+    }
+    const result = await applyAction(meta.key, Number(row.id), action, values)
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {

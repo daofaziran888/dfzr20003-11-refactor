@@ -59,15 +59,26 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def before_action(
+        self, entry: dict[str, Any], action: str, payload: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str] | None:
+        """动作前置处理钩子；返回 None 表示交回默认的状态流转。"""
+        return None
+
+    def run_action(
+        self, entry_id: int, action: str, payload: dict[str, Any] | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
         target = self.ACTION_RULES.get(action)
         if target is None:
             return None, f"动作「{action}」不属于{self.MODULE}可执行范围"
+        hook = self.before_action(entry, action, payload)
+        if hook is not None:
+            return hook
         entry["status"] = target
-        entry["pending"] = target != self.STATUS_ORDER[-1]
+        entry["pending"] = target not in (self.STATUS_ORDER[0], self.STATUS_ORDER[-1])
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS
         return entry, f"{self.ENTITY}已{action}"
 

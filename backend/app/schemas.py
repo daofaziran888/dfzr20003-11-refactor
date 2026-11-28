@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 认定类动作可以按受理号、门类编号/名称办理，具体字段由领域服务读取。
+    values: dict[str, Any] = Field(default_factory=dict)
